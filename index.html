@@ -1,10 +1,283 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SAHARA - Pemindai QR</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      color: #263247;
+      background: #f4f6fa;
+    }
+
+    .scanner-card {
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 22px;
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 3px 15px rgba(0,0,0,.08);
+    }
+
+    h2 {
+      margin-top: 0;
+      color: #173b68;
+      text-align: center;
+    }
+
+    p {
+      text-align: center;
+    }
+
+    select, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    select {
+      border: 1px solid #ccd3df;
+      background: white;
+    }
+
+    button {
+      border: none;
+      color: white;
+      background: #173b68;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #9ca8b8;
+      cursor: not-allowed;
+    }
+
+    #reader {
+      width: 100%;
+      margin-top: 18px;
+    }
+
+    #status {
+      margin-top: 18px;
+      padding: 12px;
+      background: #eef3f9;
+      border-radius: 8px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+  </style>
 </head>
+
 <body>
-  <h1>SAHARA - Pemindai QR</h1>
-  <p>Halaman pemindai QR sedang disiapkan.</p>
+
+<div class="scanner-card">
+
+  <h2>SAHARA - Pemindai QR</h2>
+
+  <p>Absensi Dhuha Siswa</p>
+
+  <select id="pilihanKamera">
+    <option value="">Memuat daftar kamera...</option>
+  </select>
+
+  <button id="tombolMulai">Aktifkan Kamera</button>
+
+  <button id="tombolStop" disabled>
+    Hentikan Kamera
+  </button>
+
+  <div id="reader"></div>
+
+  <div id="status">
+    Menunggu koneksi dari aplikasi SAHARA.
+  </div>
+
+</div>
+
+<script>
+  const alamatSahara =
+  "*";
+
+  const pilihanKamera =
+    document.getElementById("pilihanKamera");
+
+  const tombolMulai =
+    document.getElementById("tombolMulai");
+
+  const tombolStop =
+    document.getElementById("tombolStop");
+
+  const statusPemindai =
+    document.getElementById("status");
+
+  let pemindai = null;
+  let kameraAktif = false;
+  let sedangMengirim = false;
+
+  function ubahStatus(pesan) {
+    statusPemindai.textContent = pesan;
+  }
+
+  // Memastikan halaman dibuka dari SAHARA.
+  if (!window.opener) {
+    ubahStatus(
+      "Silakan buka pemindai melalui aplikasi SAHARA."
+    );
+    tombolMulai.disabled = true;
+  }
+
+  // Mengambil daftar kamera.
+  async function muatKamera() {
+    try {
+      const daftar =
+        await Html5Qrcode.getCameras();
+
+      pilihanKamera.innerHTML = "";
+
+      if (!daftar || daftar.length === 0) {
+        throw new Error("Kamera tidak ditemukan.");
+      }
+
+      daftar.forEach(function(kamera, index) {
+        const opsi = document.createElement("option");
+
+        opsi.value = kamera.id;
+        opsi.textContent =
+          kamera.label || "Kamera " + (index + 1);
+
+        pilihanKamera.appendChild(opsi);
+      });
+
+      ubahStatus("Kamera tersedia. Siap digunakan.");
+
+    } catch (error) {
+      ubahStatus(
+        "Tidak dapat mengambil daftar kamera: " + error.message
+      );
+    }
+  }
+
+  // Memulai kamera.
+  tombolMulai.addEventListener("click", async function() {
+
+    if (!window.opener) return;
+    if (kameraAktif) return;
+
+    const idKamera = pilihanKamera.value;
+
+    if (!idKamera) {
+      ubahStatus("Pilih kamera terlebih dahulu.");
+      return;
+    }
+
+    try {
+      if (!pemindai) {
+        pemindai = new Html5Qrcode("reader");
+      }
+
+      await pemindai.start(
+        idKamera,
+        {
+          fps: 10,
+          qrbox: 250
+        },
+        function(teksQR) {
+
+          if (sedangMengirim) return;
+
+          const nisn = String(teksQR || "").trim();
+
+          if (!nisn) return;
+
+          sedangMengirim = true;
+
+          ubahStatus(
+            "QR terbaca. Mengirim NISN ke SAHARA..."
+          );
+
+          // Menghentikan pembacaan sementara.
+          pemindai.pause(true);
+
+          // Mengirim NISN ke halaman SAHARA.
+          window.opener.postMessage(
+            {
+              tipe: "SAHARA_QR_TERBACA",
+              nisn: nisn
+            },
+            alamatSahara
+          );
+
+        },
+        function() {}
+      );
+
+      kameraAktif = true;
+      tombolMulai.disabled = true;
+      tombolStop.disabled = false;
+
+      ubahStatus("Kamera aktif. Arahkan QR siswa.");
+
+    } catch (error) {
+      ubahStatus(
+        "Kamera gagal diaktifkan: " + error
+      );
+    }
+  });
+
+  // Menghentikan kamera.
+  tombolStop.addEventListener("click", async function() {
+    if (!pemindai || !kameraAktif) return;
+
+    try {
+      await pemindai.stop();
+
+      kameraAktif = false;
+      tombolMulai.disabled = false;
+      tombolStop.disabled = true;
+
+      ubahStatus("Kamera telah dihentikan.");
+
+    } catch (error) {
+      ubahStatus("Gagal menghentikan kamera: " + error);
+    }
+  });
+
+  // Menerima respons penyimpanan dari SAHARA.
+  window.addEventListener("message", function(event) {
+
+    if (event.source !== window.opener) return;
+
+    if (!event.data ||
+        event.data.tipe !== "SAHARA_HASIL_ABSENSI") {
+      return;
+    }
+
+    sedangMengirim = false;
+
+    ubahStatus(event.data.pesan || "Proses absensi selesai.");
+
+    if (kameraAktif && pemindai) {
+      pemindai.resume();
+    }
+  });
+
+  // Memuat daftar kamera saat halaman dibuka.
+  muatKamera();
+
+</script>
+
 </body>
 </html>
