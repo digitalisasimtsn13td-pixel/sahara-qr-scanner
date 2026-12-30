@@ -153,43 +153,54 @@ button:active:not(:disabled) {
   }
 
   // Mengambil daftar kamera.
-  async function muatKamera() {
-    try {
-      const daftar =
-        await Html5Qrcode.getCameras();
+ async function muatKamera() {
+  try {
+    const daftar = await Html5Qrcode.getCameras();
 
-      pilihanKamera.innerHTML = "";
+    pilihanKamera.innerHTML = "";
 
-      if (!daftar || daftar.length === 0) {
-        throw new Error("Kamera tidak ditemukan.");
-      }
-
-      daftar.forEach(function(kamera, index) {
-        const opsi = document.createElement("option");
-
-        opsi.value = kamera.id;
-        opsi.textContent =
-          kamera.label || "Kamera " + (index + 1);
-
-        pilihanKamera.appendChild(opsi);
-      });
-
-      ubahStatus("Kamera tersedia. Siap digunakan.");
-
-    } catch (error) {
-      ubahStatus(
-        "Tidak dapat mengambil daftar kamera: " + error.message
-      );
+    if (!daftar || daftar.length === 0) {
+      ubahStatus("Kamera tidak ditemukan pada perangkat ini.");
+      return false;
     }
+
+    daftar.forEach(function(kamera, index) {
+      const opsi = document.createElement("option");
+
+      opsi.value = kamera.id;
+      opsi.textContent =
+        kamera.label || "Kamera " + (index + 1);
+
+      pilihanKamera.appendChild(opsi);
+    });
+
+    ubahStatus("Kamera tersedia. Siap digunakan.");
+    return true;
+
+  } catch (error) {
+    ubahStatus(
+      "Tidak dapat mengakses kamera: " + error.message
+    );
+    return false;
   }
+}
 
   // Memulai kamera.
   tombolMulai.addEventListener("click", async function() {
 
-    if (!window.opener) return;
-    if (kameraAktif) return;
+if (!window.opener) return;
+if (kameraAktif) return;
 
-    const idKamera = pilihanKamera.value;
+// Memuat daftar kamera saat tombol diklik.
+ubahStatus("Memuat daftar kamera...");
+
+const kameraTersedia = await muatKamera();
+
+if (!kameraTersedia) {
+  return;
+}
+
+const idKamera = pilihanKamera.value;
 
     if (!idKamera) {
       ubahStatus("Pilih kamera terlebih dahulu.");
@@ -286,9 +297,6 @@ button:active:not(:disabled) {
       pemindai.resume();
     }
   });
-
-  // Memuat daftar kamera saat halaman dibuka.
-  muatKamera();
 
 </script>
 
