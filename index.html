@@ -53,12 +53,25 @@
       background: white;
     }
 
-    button {
-      border: none;
-      color: white;
-      background: #173b68;
-      cursor: pointer;
-    }
+button {
+  border: none;
+  color: white;
+  background: #173b68;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+/* Efek saat kursor diarahkan ke tombol */
+button:hover:not(:disabled) {
+  background: #24558f;
+  transform: translateY(-2px);
+}
+
+/* Efek saat tombol ditekan */
+button:active:not(:disabled) {
+  background: #102b4d;
+  transform: translateY(0);
+}
 
     button:disabled {
       background: #9ca8b8;
