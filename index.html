@@ -145,12 +145,8 @@ button:active:not(:disabled) {
   }
 
   // Memastikan halaman dibuka dari SAHARA.
-  if (!window.opener) {
-    ubahStatus(
-      "Silakan buka pemindai melalui aplikasi SAHARA."
-    );
-    tombolMulai.disabled = true;
-  }
+
+if (kameraAktif) return;
 
   // Mengambil daftar kamera.
  async function muatKamera() {
